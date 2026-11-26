@@ -1,0 +1,16 @@
+# Dados reais da empresa — nunca vão para o Git
+planos/
+prints/
+dados/
+robo/entrada/
+robo/lidos/
+robo/*.csv
+robo/ultimo_texto.txt
+*.pdf
+*.PDF
+*.xlsx
+*.png
+!docs/**/*.png
+
+# Instruções locais do Claude Code
+CLAUDE.md

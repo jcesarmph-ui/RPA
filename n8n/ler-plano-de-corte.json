@@ -1,0 +1,128 @@
+{
+  "name": "Ler plano de corte",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "11eaa0eb-d1cb-406d-9235-c48a052a3be1",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "fileSelector": "={{ $json.path }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "4f50132f-ba87-41a6-a22b-3e3f2def8825",
+      "name": "Read/Write Files from Disk"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "1317e968-0d20-4199-b01c-0587f82e2f21",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pega o texto que o nó anterior tirou do PDF\nconst texto = $input.first().json.text;\n\n// Número da bobina (ex.: BB-0000)\nconst bobina = (texto.match(/BB-\\d+/) || [''])[0];\n\n// Primeira data do plano (dd/mm/aaaa)\nconst data = (texto.match(/\\d{2}\\/\\d{2}\\/\\d{4}/) || [''])[0];\n\n// Cada corte: código do item + descrição com espessura e largura com tolerâncias\n// ex.: ITEM0001 ... ESP. 1,00+-0,05 X 100,0+-0,5\nconst regra = /([A-Z]{2,}\\d{3,})[\\s\\S]{0,40}?ROLO[\\s\\S]*?ESP\\.\\s*([\\d,]+)\\s*\\+-\\s*([\\d,]+)\\s*X\\s*([\\d,]+)\\s*\\+-\\s*([\\d,]+)/g;\n\nconst cortes = [];\nfor (const m of texto.matchAll(regra)) {\n  cortes.push({\n    json: {\n      bobina,\n      data_plano: data,\n      item: m[1],\n      espessura_mm: m[2],\n      tol_espessura: '±' + m[3],\n      largura_mm: m[4],\n      tol_largura: '±' + m[5],\n    },\n  });\n}\n\nreturn cortes;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "72f3d6d3-ccb8-4241-8b69-1e5ecbc095b0",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "triggerOn": "folder",
+        "path": "C:/Users/rodrigo.lima/.n8n-files/entrada",
+        "events": [
+          "add"
+        ],
+        "options": {
+          "awaitWriteFinish": true,
+          "usePolling": true
+        }
+      },
+      "type": "n8n-nodes-base.localFileTrigger",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        -240
+      ],
+      "id": "104647eb-0993-4287-899b-ecef0728f923",
+      "name": "Local File Trigger"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Local File Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}
