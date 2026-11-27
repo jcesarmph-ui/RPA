@@ -67,6 +67,35 @@ if (-not $linhas) {
     $linhas = [pscustomobject]([ordered]@{} + $cab + @{ corte = \'MODELO NÃO RECONHECIDO\' })
 }
 
+# ---------------------------------------------------------------------
+# Campos já prontos para a OF no LGCorp (colunas \"of_\"), conforme o PCP:
+# o robô só copia; o que é interpretativo a pessoa preenche na tela.
+# ---------------------------------------------------------------------
+# Código do cliente pelo nome do arquivo: \"(30-061 - ...)\" = cliente 030, item 61
+$cliente = if ($arquivo -match \'\\((\\d+)-\\d+\') { \'{0:D3}\' -f [int]$Matches[1] } else { \'030\' }
+$primeiraData = if (@($linhas)[0].entregas -match \'(\\d{2}/\\d{2}/\\d{4})\') { $Matches[1] } else { \'\' }
+foreach ($l in @($linhas)) {
+    $l | Add-Member -NotePropertyMembers ([ordered]@{
+        of_cliente        = \'51\'                          # teste: só Itaesbra (51 mostra ITAESBRA)
+        of_cod_parc       = $cab.bobina                   # bobina mãe
+        of_lote           = $cab.ov_benef                 # Selec. Num. Lote = OV Benef
+        of_quant_kg       = $cab.cortes_total_kg          # peso líquido (soma dos cortes)
+        of_passadas       = \'1\'                           # a pessoa aumenta se precisar
+        of_data_entrega   = $primeiraData                 # sem o \"(1)\"
+        of_qtd_itens      = [string](@($linhas).Count + 1) # cortes + 1 sucata
+        of_item_cod_parc  = $l.corte                      # item da ordem (MORL...)
+        of_item_qtd_tiras = $l.qtd_rolos                  # Qtd. Tir/Cortes
+        of_sucata_cod     = \"SU-$cliente\"                 # Itaesbra 030 -> SU-030
+        of_sucata_esp     = $cab.espessura_mm             # espessura do material
+        of_sucata_largura = $cab.sobra_mm -replace \'-\', \'\' # sobra sem o sinal
+    })
+}
+
+# Se a planilha antiga não tem as colunas novas, guarda ela com outro nome
+if ((Test-Path $saida) -and -not ((Get-Content $saida -TotalCount 1) -match \'of_cliente\')) {
+    Move-Item $saida ($saida -replace \'\\.csv$\', \"_antigo_$(Get-Date -Format yyyyMMdd_HHmmss).csv\")
+}
+
 # Acrescenta na planilha (separador ; para o Excel em português)
 $linhas | Export-Csv -Path $saida -Delimiter \';\' -NoTypeInformation -Encoding UTF8 -Append
 
